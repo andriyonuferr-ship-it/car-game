@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Car Game</title>
+
+<style>
+
+body{
+margin:0;
+overflow:hidden;
+background:black;
+font-family:Arial;
+}
+
+/* КНОПКИ */
+
+.controls{
+position:fixed;
+bottom:20px;
+width:100%;
+pointer-events:none;
+}
+
+.left{
+position:absolute;
+left:20px;
+bottom:0;
+pointer-events:auto;
+}
+
+.right{
+position:absolute;
+right:20px;
+bottom:0;
+pointer-events:auto;
+display:flex;
+flex-direction:column;
+gap:15px;
+}
+
+button{
+width:80px;
+height:80px;
+font-size:30px;
+border:none;
+border-radius:15px;
+background:rgba(255,255,255,0.2);
+color:white;
+}
+
+button:active{
+background:rgba(255,255,255,0.5);
+}
+
+/* СПІДОМЕТР */
+
+#speedometer{
+position:fixed;
+bottom:20px;
+left:50%;
+transform:translateX(-50%);
+width:140px;
+height:140px;
+border-radius:50%;
+border:6px solid white;
+display:flex;
+align-items:center;
+justify-content:center;
+color:white;
+font-size:28px;
+background:rgba(0,0,0,0.5);
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="speedometer">0</div>
+
+<div class="controls">
+
+<div class="left">
+<button id="left">◀</button>
+<button id="right">▶</button>
+</div>
+
+<div class="right">
+<button id="gas">▲</button>
+<button id="brake">▼</button>
+</div>
+
+</div>
+
+<script type="module">
+
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js";
+
+/* СЦЕНА */
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(
+75,
+window.innerWidth/window.innerHeight,
+0.1,
+2000
+);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+/* СВІТЛО */
+
+scene.add(new THREE.AmbientLight(0xffffff,0.7));
+
+const sun = new THREE.DirectionalLight(0xffffff,1);
+sun.position.set(100,200,100);
+scene.add(sun);
+
+/* ЗЕМЛЯ */
+
+const ground = new THREE.Mesh(
+new THREE.PlaneGeometry(2000,2000),
+new THREE.MeshStandardMaterial({color:0x3b8f2e})
+);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+/* ДОРОГИ */
+
+function road(x,z,w,h){
+
+const r = new THREE.Mesh(
+new THREE.PlaneGeometry(w,h),
+new THREE.MeshStandardMaterial({color:0x333333})
+);
+
+r.rotation.x = -Math.PI/2;
+r.position.set(x,0.01,z);
+
+scene.add(r);
+
+}
+
+for(let i=-400;i<=400;i+=120){
+
+road(i,0,20,2000);
+road(0,i,2000,20);
+
+}
+
+/* БУДИНКИ */
+
+function house(x,z){
+
+const h = 20 + Math.random()*40;
+
+const mesh = new THREE.Mesh(
+new THREE.BoxGeometry(40,h,40),
+new THREE.MeshStandardMaterial({
+color:new THREE.Color(Math.random(),Math.random(),Math.random())
+})
+);
+
+mesh.position.set(x,h/2,z);
+
+scene.add(mesh);
+
+}
+
+for(let x=-400;x<=400;x+=120){
+for(let z=-400;z<=400;z+=120){
+
+if(Math.abs(x)>40 || Math.abs(z)>40){
+house(x,z);
+}
+
+}
+}
+
+/* МАШИНА */
+
+const car = new THREE.Group();
+scene.add(car);
+
+const body = new THREE.Mesh(
+new THREE.BoxGeometry(4,1.5,8),
+new THREE.MeshStandardMaterial({color:0xff0000})
+);
+
+body.position.y = 1.2;
+
+car.add(body);
+
+const cabin = new THREE.Mesh(
+new THREE.BoxGeometry(3.5,1.4,3),
+new THREE.MeshStandardMaterial({color:0xaa0000})
+);
+
+cabin.position.set(0,2,-1);
+
+car.add(cabin);
+
+/* КОЛЕСА */
+
+function wheel(x,z){
+
+const w = new THREE.Mesh(
+new THREE.CylinderGeometry(0.8,0.8,0.6,20),
+new THREE.MeshStandardMaterial({color:0x111111})
+);
+
+w.rotation.z = Math.PI/2;
+
+w.position.set(x,0.8,z);
+
+car.add(w);
+
+}
+
+wheel(-2,3);
+wheel(2,3);
+wheel(-2,-3);
+wheel(2,-3);
+
+/* КЕРУВАННЯ */
+
+let speed = 0;
+
+let forward=false;
+let back=false;
+let left=false;
+let right=false;
+
+/* КЛАВІАТУРА */
+
+window.addEventListener("keydown",e=>{
+
+if(e.key==="ArrowUp") forward=true;
+if(e.key==="ArrowDown") back=true;
+if(e.key==="ArrowLeft") left=true;
+if(e.key==="ArrowRight") right=true;
+
+});
+
+window.addEventListener("keyup",e=>{
+
+if(e.key==="ArrowUp") forward=false;
+if(e.key==="ArrowDown") back=false;
+if(e.key==="ArrowLeft") left=false;
+if(e.key==="ArrowRight") right=false;
+
+});
+
+/* КНОПКИ ТЕЛЕФОН */
+
+function hold(btn,down,up){
+
+btn.addEventListener("touchstart",down);
+btn.addEventListener("touchend",up);
+
+btn.addEventListener("mousedown",down);
+btn.addEventListener("mouseup",up);
+
+}
+
+hold(
+document.getElementById("gas"),
+()=>forward=true,
+()=>forward=false
+);
+
+hold(
+document.getElementById("brake"),
+()=>back=true,
+()=>back=false
+);
+
+hold(
+document.getElementById("left"),
+()=>left=true,
+()=>left=false
+);
+
+hold(
+document.getElementById("right"),
+()=>right=true,
+()=>right=false
+);
+
+/* СПІДОМЕТР */
+
+const speedometer = document.getElementById("speedometer");
+
+/* АНІМАЦІЯ */
+
+function animate(){
+
+requestAnimationFrame(animate);
+
+/* ШВИДКІСТЬ */
+
+if(forward) speed += 0.01;
+if(back) speed -= 0.01;
+
+speed *= 0.98;
+
+speed = Math.max(-0.5,Math.min(1.5,speed));
+
+/* ПОВОРОТ */
+
+if(left) car.rotation.y += 0.03;
+if(right) car.rotation.y -= 0.03;
+
+/* РУХ */
+
+car.position.x += speed * Math.sin(car.rotation.y);
+car.position.z += speed * Math.cos(car.rotation.y);
+
+/* КАМЕРА */
+
+const dir = new THREE.Vector3(
+Math.sin(car.rotation.y),
+0,
+Math.cos(car.rotation.y)
+);
+
+camera.position.x = car.position.x - dir.x*14;
+camera.position.y = car.position.y + 6;
+camera.position.z = car.position.z - dir.z*14;
+
+camera.lookAt(car.position);
+
+/* СПІДОМЕТР */
+
+speedometer.innerText = Math.abs(Math.round(speed*200));
+
+renderer.render(scene,camera);
+
+}
+
+animate();
+
+</script>
+
+</body>
+</html>
